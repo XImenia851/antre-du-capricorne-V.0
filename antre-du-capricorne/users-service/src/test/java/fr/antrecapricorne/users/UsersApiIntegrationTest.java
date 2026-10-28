@@ -16,7 +16,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import javax.sql.DataSource;
 import java.net.http.HttpClient;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,12 +52,24 @@ class UsersApiIntegrationTest {
         POSTGRES.start();
     }
 
-    /** Branche l'application sur la base jetable (remplace DB_URL, DB_USER, DB_PASSWORD). */
+    private static final String APP_USER = "users_app_test";
+    private static final String APP_PASSWORD = "mot-de-passe-du-compte-limite-de-test";
+
+    /**
+     * Branche l'application sur la base jetable, comme en production : DEUX comptes.
+     * Flyway utilise le propriétaire du conteneur (il crée les tables et le compte limité grâce à la
+     * migration V2) ; l'application, elle, tourne avec le compte LIMITÉ. Tous les tests ci-dessous
+     * prouvent donc aussi que l'application fonctionne avec des droits minimum.
+     */
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.username", () -> APP_USER);
+        registry.add("spring.datasource.password", () -> APP_PASSWORD);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+        registry.add("spring.flyway.placeholders.app_user", () -> APP_USER);
+        registry.add("spring.flyway.placeholders.app_password", () -> APP_PASSWORD);
     }
 
     @Value("${local.server.port}")
@@ -63,6 +80,9 @@ class UsersApiIntegrationTest {
 
     @Autowired
     private PasswordEncoder encoder;
+
+    @Autowired
+    private DataSource dataSource;
 
     // ---------- Outils ----------
 
@@ -256,6 +276,36 @@ class UsersApiIntegrationTest {
         Reply reply = post("/internal/users/verify", verifyJson("a@example.com", PASSWORD), null);
 
         assertThat(reply.status()).isEqualTo(401);
+    }
+
+    // ---------- Droits de la base ----------
+
+    @Test
+    void l_application_tourne_avec_un_compte_limite_et_non_administrateur() throws Exception {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            try (ResultSet rs = statement.executeQuery(
+                    "SELECT current_user, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)")) {
+                rs.next();
+                assertThat(rs.getString(1)).isEqualTo(APP_USER);
+                assertThat(rs.getBoolean(2)).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void le_compte_limite_ne_peut_ni_supprimer_ni_creer_ni_detruire() throws Exception {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            // Même une injection SQL réussie ne pourrait pas faire ces trois choses.
+            assertThatThrownBy(() -> statement.execute("DELETE FROM users"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
+            assertThatThrownBy(() -> statement.execute("CREATE TABLE pirate (id INT)"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
+            assertThatThrownBy(() -> statement.execute("DROP TABLE users"))
+                    .isInstanceOf(SQLException.class);
+            // Et il ne voit pas l'historique des migrations.
+            assertThatThrownBy(() -> statement.execute("SELECT * FROM flyway_schema_history"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("permission denied");
+        }
     }
 
     // ---------- Santé ----------

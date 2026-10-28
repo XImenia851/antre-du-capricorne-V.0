@@ -22,7 +22,6 @@ services:
     networks: [internal]
     # Pas de "ports:" : la base n'est PAS exposée. Pour l'inspecter, utilise
     #   docker compose exec postgres psql -U <utilisateur> -d users
-
   users-service:
     build:
       context: .
@@ -31,6 +30,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/users
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_APP_USER: ${DB_APP_USER:?définis DB_APP_USER dans .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?définis DB_APP_PASSWORD dans .env}
       INTERNAL_SECRET: ${INTERNAL_SECRET:?définis INTERNAL_SECRET dans .env}
     depends_on:
       postgres:
@@ -59,7 +60,7 @@ services:
       users-service:
         condition: service_healthy
     ports:
-      - "8080:8080"   # seul port publié
+      - "8080:8080"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
       interval: 10s

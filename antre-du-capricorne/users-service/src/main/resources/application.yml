@@ -4,10 +4,13 @@ spring:
 
   # Aucune valeur par défaut pour la connexion : si une variable manque,
   # le service refuse de démarrer plutôt que d'utiliser un secret faible.
+  # Deux comptes PostgreSQL, volontairement :
+  #  - l'APPLICATION (datasource) utilise le compte à droits limités : lire et écrire des lignes, rien d'autre ;
+  #  - FLYWAY (migrations) utilise le compte propriétaire, seul autorisé à créer ou modifier les tables.
   datasource:
     url: ${DB_URL}
-    username: ${DB_USER}
-    password: ${DB_PASSWORD}
+    username: ${DB_APP_USER}
+    password: ${DB_APP_PASSWORD}
 
   jpa:
     open-in-view: false
@@ -17,6 +20,12 @@ spring:
 
   flyway:
     enabled: true
+    user: ${DB_USER}
+    password: ${DB_PASSWORD}
+    # Valeurs injectées dans la migration V2 (création du compte limité)
+    placeholders:
+      app_user: ${DB_APP_USER}
+      app_password: ${DB_APP_PASSWORD}
 
 server:
   port: 8081

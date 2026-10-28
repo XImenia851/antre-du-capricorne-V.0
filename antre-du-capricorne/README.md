@@ -19,6 +19,8 @@ cp .env.example .env
 #    puis remplace TOUTES les valeurs :
 #      openssl rand -base64 24   -> POSTGRES_PASSWORD
 #      openssl rand -hex 32      -> INTERNAL_SECRET
+#      openssl rand -hex 24      -> DB_APP_PASSWORD (compte limité de l'application)
+#    et ajoute DB_APP_USER=users_app (pas d'apostrophe dans les mots de passe)
 
 # 2. Construire et lancer
 docker compose up --build
@@ -74,4 +76,5 @@ Phase 1 (squelette) :
 - [x] `users-service` : inscription, hash BCrypt, vérification des identifiants, validation (REGEX)
 - [x] `webapp` : Spring Security (inscription, connexion, session, CSRF, limite de tentatives, CSP)
 - [x] Secret interne entre `webapp` et `users-service` (en-tête `X-Internal-Secret`, 32 caractères minimum)
-- [ ] Tests (validation, accès refusé sans connexion, Testcontainers)
+- [x] Tests (validation, accès refusé sans connexion, Testcontainers)
+- [x] Migration `V2` : compte PostgreSQL limité pour l'application (moindre privilège : pas de DROP, DELETE, CREATE)
