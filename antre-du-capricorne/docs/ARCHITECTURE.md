@@ -174,24 +174,23 @@ grimoire/
 ├── catalog-service/
 ├── community-service/      (phase 2)
 ├── docker-compose.yml
-├── .env.example
-└── docs/
-    ├── ARCHITECTURE.md
-    └── cahier-des-charges-antre-du-capricorne.pdf
+└── ARCHITECTURE.md
 ```
 
 ## 12. Stack
 
-- Java 21 (LTS), Spring Boot 4.1.1 (version vérifiée le 6 octobre 2026 : la branche 3.5 est hors support open source depuis le 30 juin 2026), Spring Security, Spring Data, Bean Validation, Resilience4j.
-- Appels entre services : OpenFeign ou client HTTP déclaratif intégré à Spring (RestClient + HTTP Interface) **[À CONFIRMER]**. OpenFeign dépend de Spring Cloud, dont la compatibilité avec Spring Boot 4.1 reste à vérifier ; le client intégré évite cette dépendance.
-- Thymeleaf + htmx + CSS moderne (variables, `@container`, View Transitions) ; JavaScript natif pour le pop-up, les animations et le mode jour/nuit.
+- Java 21, Spring Boot 4.1 (Maven multi-modules), Spring Security (configuration écrite à la main), Spring Data JPA, Flyway, Bean Validation, `RestClient` pour les appels entre services (avec timeouts). Resilience4j (circuit breaker) est prévu en phase 3 (OPS-05).
+- Thymeleaf + CSS moderne (variables, `@container`, View Transitions, `<dialog>`) ; JavaScript natif léger pour le pop-up et le mode jour/nuit ; htmx seulement si un besoin précis apparaît.
 - PostgreSQL, MongoDB, Docker Compose.
 
 ## 13. Décisions et raisons
 
 | Décision | Raison |
 |---|---|
-| htmx plutôt qu'une SPA | HTML rendu côté serveur : meilleur SEO, moins de JS exposé, moins de code |
+| HTML rendu côté serveur plutôt qu'une SPA | Meilleur SEO, moins de JS exposé, moins de code ; le pop-up s'appuie sur `<dialog>` et un JavaScript minimal, chaque carte gardant sa vraie page |
+| `RestClient` plutôt qu'OpenFeign | Fourni par Spring, plus simple à comprendre et à tester, une dépendance de moins |
+| Deux comptes PostgreSQL (propriétaire pour Flyway, compte limité pour l'application) | Moindre privilège : une faille SQL ne peut ni supprimer, ni créer, ni détruire de table |
+| CSP stricte (aucun script ni style en ligne) | Limite l'impact d'une injection de script ; impose des classes et des attributs `data-` plutôt que `style="..."` |
 | Pas de service d'authentification séparé | Cinquième service sans gain à cette taille |
 | Sécurité de session dans le webapp | C'est là que vit la session HTTP et que les formulaires arrivent |
 | Slug comme identifiant commun | URLs SEO et références entre services sans dépendre d'une base |
@@ -201,8 +200,8 @@ grimoire/
 ## 14. Phases
 
 1. Squelette : dépôt multi-modules, Docker Compose, Spring Security, comptes.
-2. Catalogue : 6 catégories, cartes, pop-up htmx, SEO de base, favoris.
-3. Habillage grimoire (parchemin, typographie, animations, mode jour/nuit).
+2. Catalogue : 6 catégories, cartes, pop-up `<dialog>`, SEO de base, favoris.
+3. Habillage grimoire (palette Forest Reverie en mode nuit, papyrus en mode jour, typographie, animations).
 4. Administration (cartes, utilisateurs, audit).
 5. Calendrier des évènements.
 6. Fils de discussion et modération.
